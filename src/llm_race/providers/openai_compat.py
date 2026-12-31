@@ -15,6 +15,7 @@ from llm_race.providers.base import (
     parse_json_payload,
     raise_for_status,
     require_api_key,
+    stream_error_message,
 )
 
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
@@ -148,6 +149,9 @@ class OpenAICompatProvider:
 
 
 def _chunk_from_openai(payload: dict[str, Any]) -> StreamChunk | None:
+    error = stream_error_message(payload)
+    if error is not None:
+        return StreamChunk(error=error, done=True)
     usage = payload.get("usage") or {}
     prompt_tokens = usage.get("prompt_tokens")
     completion_tokens = usage.get("completion_tokens")

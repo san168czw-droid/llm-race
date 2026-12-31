@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rich.console import Console, Group
 from rich.live import Live
+from rich.markup import escape
 from rich.panel import Panel
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from rich.table import Table
@@ -56,7 +57,7 @@ class LiveRaceDisplay:
             transient=False,
         )
         self.tasks = {
-            model: self.progress.add_task(model, total=None, state="connecting")
+            model: self.progress.add_task(escape(model), total=None, state="connecting")
             for model in models
         }
         self.live = Live(self._render(), console=console, refresh_per_second=12)
@@ -73,7 +74,7 @@ class LiveRaceDisplay:
         if model not in self.outputs:
             self.outputs[model] = ""
             self.status[model] = "waiting"
-            self.tasks[model] = self.progress.add_task(model, total=None, state="connecting")
+            self.tasks[model] = self.progress.add_task(escape(model), total=None, state="connecting")
         if chunk:
             self.outputs[model] += chunk
             self.status[model] = "streaming"
@@ -105,7 +106,7 @@ class LiveRaceDisplay:
             status = self.status.get(model, "waiting")
             style = {"streaming": "yellow", "done": "green", "error": "red"}.get(status, "dim")
             row = [
-                model,
+                Text(model),
                 Text(status, style=style),
                 format_ms(result.telemetry.ttft_ms) if result else "—",
                 format_tps(result.telemetry.tokens_per_sec) if result else "—",
@@ -113,7 +114,7 @@ class LiveRaceDisplay:
                 format_cost(result.telemetry.cost_usd) if result else "—",
             ]
             if wide:
-                row.append(preview or "…")
+                row.append(Text(preview or "…"))
             table.add_row(*row)
         return Group(self.progress, table)
 
@@ -122,18 +123,18 @@ def print_report(report: RunReport, console: Console) -> None:
     if report.cases:
         for case in report.cases:
             console.print()
-            console.rule(f"[bold]{case.case.id}")
-            console.print(Panel(case.case.prompt.strip(), title="Prompt", border_style="blue"))
-            _print_table(case.results, console, title=case.case.id)
+            console.rule(f"[bold]{escape(case.case.id)}")
+            console.print(Panel(Text(case.case.prompt.strip()), title="Prompt", border_style="blue"))
+            _print_table(case.results, console, title=escape(case.case.id))
             _print_outputs(case.results, console)
         console.print()
         console.rule("[bold]Suite totals")
-        _print_table(_aggregate_suite(report), console, title=report.suite_name or report.title)
+        _print_table(_aggregate_suite(report), console, title=escape(report.suite_name or report.title))
         return
 
     if report.prompt:
-        console.print(Panel(report.prompt.strip(), title="Prompt", border_style="blue"))
-    _print_table(report.results, console, title=report.title)
+        console.print(Panel(Text(report.prompt.strip()), title="Prompt", border_style="blue"))
+    _print_table(report.results, console, title=escape(report.title))
     _print_outputs(report.results, console)
 
 
@@ -161,7 +162,7 @@ def _print_table(results: list[RaceResult], console: Console, title: str) -> Non
         tokens = f"{result.telemetry.prompt_tokens}+{result.telemetry.completion_tokens}"
         status = "[red]err[/red]" if result.error else "[green]ok[/green]"
         row = [
-            result.model,
+            Text(result.model),
             mark("ttft", format_ms(result.telemetry.ttft_ms)),
             mark("throughput", format_tps(result.telemetry.tokens_per_sec)),
             mark("latency", format_ms(result.telemetry.latency_ms)),
@@ -171,7 +172,7 @@ def _print_table(results: list[RaceResult], console: Console, title: str) -> Non
         row.append(mark("cost", format_cost(result.telemetry.cost_usd)))
         if show_checks:
             row.append(format_pass(result))
-        row.append(status if not result.error else f"{status}: {result.error}")
+        row.append(status if not result.error else f"{status}: {escape(result.error)}")
         table.add_row(*row)
     console.print(table)
     winner_bits = []
@@ -184,7 +185,7 @@ def _print_table(results: list[RaceResult], console: Console, title: str) -> Non
     }
     for key, label in labels.items():
         if winners.get(key):
-            winner_bits.append(f"{label}: [bold]{winners[key]}[/bold]")
+            winner_bits.append(f"{label}: [bold]{escape(winners[key])}[/bold]")
     if winner_bits:
         console.print(" · ".join(winner_bits))
 
@@ -193,11 +194,11 @@ def _print_outputs(results: list[RaceResult], console: Console) -> None:
     for result in results:
         body = result.error or result.output or "(empty)"
         border = "red" if result.error else "green"
-        console.print(Panel(body.strip(), title=result.model, border_style=border))
+        console.print(Panel(Text(body.strip()), title=Text(result.model), border_style=border))
         if result.assertions:
             for item in result.assertions:
                 icon = "[green]PASS[/green]" if item.passed else "[red]FAIL[/red]"
-                console.print(f"  {icon} {item.type}: {item.detail}")
+                console.print(f"  {icon} {escape(item.type)}: {escape(item.detail)}")
 
 
 def _aggregate_suite(report: RunReport) -> list[RaceResult]:

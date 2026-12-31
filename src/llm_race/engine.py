@@ -80,8 +80,10 @@ async def run_one(
     pieces: list[str] = []
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    text_chunks = 0
 
-    try:
+    async def consume() -> None:
+        nonlocal first_token_at, prompt_tokens, completion_tokens, text_chunks
         provider = get_provider(ref, demo=demo)
         async for chunk in provider.stream(ref, request, client):
             if chunk.error:
@@ -93,11 +95,21 @@ async def run_one(
             if chunk.text:
                 if first_token_at is None:
                     first_token_at = time.perf_counter()
+                text_chunks += 1
                 pieces.append(chunk.text)
                 result.output = "".join(pieces)
                 if on_progress:
                     on_progress(result, chunk.text)
+
+    try:
+        # httpx timeouts only bound each network read, so a stream that keeps
+        # trickling bytes (tokens or SSE keep-alive comments) would never stop.
+        await asyncio.wait_for(consume(), timeout=request.timeout_s)
         finished = time.perf_counter()
+    except asyncio.TimeoutError:
+        finished = time.perf_counter()
+        result.error = f"{ref.provider} timed out after {request.timeout_s:g}s"
+        result.output = "".join(pieces)
     except Exception as exc:  # noqa: BLE001 - isolate failures to a single racer
         finished = time.perf_counter()
         result.error = str(exc)
@@ -115,7 +127,9 @@ async def run_one(
     if ttft_ms is not None:
         gen_ms = max(latency_ms - ttft_ms, 1.0)
     tokens_per_sec = None
-    if completion_tokens and gen_ms:
+    # A single text chunk gives no measurable generation window; dividing by
+    # the 1 ms floor would report absurd rates that win the throughput column.
+    if completion_tokens and gen_ms and text_chunks >= 2:
         tokens_per_sec = completion_tokens / (gen_ms / 1000)
 
     cost = None if result.error else estimate_cost_usd(ref.raw, prompt_tokens, completion_tokens)

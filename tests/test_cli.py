@@ -62,3 +62,21 @@ def test_suite_demo(tmp_path: Path) -> None:
 def test_run_requires_prompt_without_demo() -> None:
     result = runner.invoke(app, ["run", "-m", "openai/gpt-4o-mini"])
     assert result.exit_code == 2
+
+
+def test_run_survives_markup_like_output(tmp_path: Path, monkeypatch) -> None:
+    import llm_race.engine as engine
+    from llm_race.models import StreamChunk
+
+    class Provider:
+        name = "fake"
+
+        async def stream(self, model, request, client):
+            yield StreamChunk(text="Close with [/INST] ")
+            yield StreamChunk(text="and arr[/2]")
+
+    monkeypatch.setattr(engine, "get_provider", lambda ref, demo=False: Provider())
+    markdown = tmp_path / "run.md"
+    result = runner.invoke(app, ["run", "hi", "-m", "openai/gpt-4o-mini", "--markdown", str(markdown)])
+    assert result.exit_code == 0, result.output
+    assert "Close with [/INST] and arr[/2]" in markdown.read_text(encoding="utf-8")

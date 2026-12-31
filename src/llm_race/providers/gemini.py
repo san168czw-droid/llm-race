@@ -16,6 +16,7 @@ from llm_race.providers.base import (
     parse_json_payload,
     raise_for_status,
     require_api_key,
+    stream_error_message,
 )
 
 
@@ -78,6 +79,9 @@ class GeminiProvider:
 
 
 def _chunk_from_gemini(payload: dict[str, Any]) -> StreamChunk | None:
+    error = stream_error_message(payload)
+    if error is not None:
+        return StreamChunk(error=error, done=True)
     text_parts: list[str] = []
     for candidate in payload.get("candidates") or []:
         content = candidate.get("content") or {}

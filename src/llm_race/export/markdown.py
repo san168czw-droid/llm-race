@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from llm_race.engine import summarize_winners
 from llm_race.models import RaceResult, RunReport
 from llm_race.render import format_cost, format_ms, format_pass, format_tps
@@ -12,11 +14,11 @@ def render_markdown(report: RunReport) -> str:
     if report.demo:
         lines.extend(["> Demo mode: simulated streaming, no API keys used.", ""])
     if report.prompt:
-        lines.extend(["## Prompt", "", "```", report.prompt.strip(), "```", ""])
+        lines.extend(["## Prompt", "", *_code_block(report.prompt.strip()), ""])
 
     if report.cases:
         for case in report.cases:
-            lines.extend([f"## Case `{case.case.id}`", "", "```", case.case.prompt.strip(), "```", ""])
+            lines.extend([f"## Case `{case.case.id}`", "", *_code_block(case.case.prompt.strip()), ""])
             lines.extend(_table(case.results))
             lines.extend(_outputs(case.results))
         lines.extend(["## Suite totals", ""])
@@ -80,13 +82,20 @@ def _outputs(results: list[RaceResult]) -> list[str]:
         if result.error:
             lines.extend([f"Error: `{result.error}`", ""])
         else:
-            lines.extend(["```", result.output.strip() or "(empty)", "```", ""])
+            lines.extend([*_code_block(result.output.strip() or "(empty)"), ""])
         if result.assertions:
             for item in result.assertions:
                 mark = "PASS" if item.passed else "FAIL"
                 lines.append(f"- {mark} `{item.type}` — {item.detail}")
             lines.append("")
     return lines
+
+
+def _code_block(text: str) -> list[str]:
+    """Fence text so backtick fences inside model output cannot close the block early."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return [fence, text, fence]
 
 
 def _suite_rows(report: RunReport) -> list[RaceResult]:

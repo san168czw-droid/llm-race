@@ -7,6 +7,7 @@ from pathlib import Path
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from llm_race import __version__
 from llm_race.engine import race_prompt
@@ -108,7 +109,7 @@ def suite_command(
     try:
         suite = load_suite(path)
     except SuiteError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(code=2) from exc
     models = _resolve_models(model, demo=demo, fallback=suite.models)
     report = asyncio.run(_run_suite_live(suite, models, demo=demo, timeout=timeout))
@@ -130,7 +131,7 @@ def _resolve_models(
     try:
         return [parse_model_ref(item).raw for item in selected]
     except ValueError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(code=2) from exc
 
 
@@ -229,10 +230,10 @@ def _finalize(
     print_report(report, console)
     if markdown:
         markdown.write_text(render_markdown(report), encoding="utf-8")
-        console.print(f"Wrote Markdown scorecard to {markdown}")
+        console.print(f"Wrote Markdown scorecard to {escape(str(markdown))}")
     if html:
         html.write_text(render_html(report), encoding="utf-8")
-        console.print(f"Wrote HTML scorecard to {html}")
+        console.print(f"Wrote HTML scorecard to {escape(str(html))}")
     failed_checks = any(
         assertion.passed is False for result in report.results for assertion in result.assertions
     )

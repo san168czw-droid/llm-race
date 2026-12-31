@@ -57,3 +57,20 @@ def test_summarize_winners() -> None:
     assert winners["ttft"] == "google/gemini-2.5-flash"
     assert winners["cost"] == "google/gemini-2.5-flash"
     assert winners["throughput"] == "google/gemini-2.5-flash"
+
+
+def test_markdown_fences_survive_backticks_in_output() -> None:
+    report = _report()
+    report.results[0].output = "Here:\n```python\nprint(1)\n```\nDone"
+    text = render_markdown(report)
+    assert "````\nHere:\n```python\nprint(1)\n```\nDone\n````" in text
+
+
+def test_html_escapes_model_output() -> None:
+    report = _report()
+    report.results[0].output = "<script>alert(1)</script>"
+    report.results[1].error = "<img src=x onerror=alert(1)>"
+    page = render_html(report)
+    assert "<script>" not in page
+    assert "<img" not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page

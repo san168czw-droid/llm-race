@@ -83,6 +83,16 @@ def parse_json_payload(payload: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def stream_error_message(payload: dict[str, Any]) -> str | None:
+    """Return the message of an in-stream error event, if the payload is one."""
+    error = payload.get("error")
+    if not error:
+        return None
+    if isinstance(error, dict):
+        return str(error.get("message") or error.get("status") or error.get("code") or error)
+    return str(error)
+
+
 def raise_for_status(response: httpx.Response, provider: str) -> None:
     if response.is_success:
         return

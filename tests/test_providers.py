@@ -113,3 +113,53 @@ async def test_missing_key_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     results = await race_prompt("hi", ["openai/gpt-4o-mini"], demo=False)
     assert results[0].error is not None
     assert "OPENAI_API_KEY" in results[0].error
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model_id", "env", "events"),
+    [
+        (
+            "openrouter/openai/gpt-4o-mini",
+            "OPENROUTER_API_KEY",
+            [
+                json.dumps({"choices": [{"delta": {"content": "Hel"}}]}),
+                json.dumps(
+                    {
+                        "error": {"code": 502, "message": "Provider disconnected"},
+                        "choices": [{"delta": {"content": ""}, "finish_reason": "error"}],
+                    }
+                ),
+                "[DONE]",
+            ],
+        ),
+        (
+            "google/gemini-2.0-flash",
+            "GEMINI_API_KEY",
+            [
+                json.dumps({"candidates": [{"content": {"parts": [{"text": "Hel"}]}}]}),
+                json.dumps({"error": {"code": 500, "message": "Provider disconnected", "status": "INTERNAL"}}),
+            ],
+        ),
+    ],
+)
+async def test_mid_stream_error_marks_result_failed(
+    monkeypatch: pytest.MonkeyPatch, model_id: str, env: str, events: list[str]
+) -> None:
+    monkeypatch.setenv(env, "test-key")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return sse_response(events)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await run_one(
+            model_id,
+            GenerateRequest(prompt="hi", timeout_s=5),
+            demo=False,
+            assertions=[],
+            on_progress=None,
+            client=client,
+        )
+    assert result.error == "Provider disconnected"
+    assert result.output == "Hel"
+    assert result.telemetry.cost_usd is None
