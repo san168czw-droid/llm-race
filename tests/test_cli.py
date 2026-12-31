@@ -80,3 +80,28 @@ def test_run_survives_markup_like_output(tmp_path: Path, monkeypatch) -> None:
     result = runner.invoke(app, ["run", "hi", "-m", "openai/gpt-4o-mini", "--markdown", str(markdown)])
     assert result.exit_code == 0, result.output
     assert "Close with [/INST] and arr[/2]" in markdown.read_text(encoding="utf-8")
+
+
+def test_suite_without_assertions_fails_on_model_error(tmp_path: Path, monkeypatch) -> None:
+    import llm_race.engine as engine
+    from llm_race.models import StreamChunk
+
+    class Provider:
+        name = "fake"
+
+        async def stream(self, model, request, client):
+            yield StreamChunk(error="provider exploded")
+
+    monkeypatch.setattr(engine, "get_provider", lambda ref, demo=False: Provider())
+    suite = tmp_path / "suite.yaml"
+    suite.write_text(
+        "name: error-suite\n"
+        "models:\n"
+        "  - openai/gpt-4o-mini\n"
+        "cases:\n"
+        "  - id: no-assertions\n"
+        "    prompt: Say hello.\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(app, ["suite", str(suite)])
+    assert result.exit_code == 1, result.output
