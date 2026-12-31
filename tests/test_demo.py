@@ -42,3 +42,12 @@ def test_demo_output_is_prompt_aware() -> None:
     assert "def reverse_string" in code
     payload = demo_output("xai/grok-3", "Extract invoice JSON")
     assert "invoice_id" in payload
+
+
+def test_demo_raft_bullets_do_not_repeat_topic_at_sentence_end() -> None:
+    prompt = "Explain the Raft consensus algorithm in three concise bullet points."
+    for model in DEMO_MODELS:
+        output = demo_output(model, prompt)
+        assert output.count("Raft consensus algorithm") == 1, output
+        for line in output.splitlines():
+            assert not line.endswith("Raft consensus algorithm."), output
