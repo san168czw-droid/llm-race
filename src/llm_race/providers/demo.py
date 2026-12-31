@@ -95,22 +95,22 @@ def demo_output(model: str, prompt: str) -> str:
 
     bullets = {
         "precise": [
-            f"- Leader election: one replica is chosen to coordinate writes for {topic}.",
+            f"- {topic}: leader election chooses one replica to coordinate writes.",
             "- Log replication: the leader appends entries and followers acknowledge them.",
             "- Safety: a committed entry survives leader changes through majority quorums.",
         ],
         "careful": [
-            f"- Raft keeps a replicated log so every node can rebuild the same state for {topic}.",
+            f"- {topic}: every node keeps a replicated log to rebuild the same state.",
             "- Terms and randomized timeouts prevent split votes during elections.",
             "- Clients talk to the leader; followers redirect when they are not in charge.",
         ],
         "direct": [
-            f"- Pick a leader, copy the log, commit with a majority. That is the core of {topic}.",
+            f"- {topic}: pick a leader, copy the log, commit with a majority.",
             "- If the leader dies, remaining nodes elect a replacement and continue.",
             "- The algorithm favors understandability over the last drop of complexity.",
         ],
         "fast": [
-            f"- {topic}: Raft is a consensus protocol with a leader, followers, and a shared log.",
+            f"- {topic}: a protocol with a leader, followers, and a shared log.",
             "- Heartbeats keep authority stable; timeouts trigger a new election.",
             "- An entry is committed after a majority stores it.",
         ],
