@@ -113,7 +113,7 @@ def suite_command(
         raise typer.Exit(code=2) from exc
     models = _resolve_models(model, demo=demo, fallback=suite.models)
     report = asyncio.run(_run_suite_live(suite, models, demo=demo, timeout=timeout))
-    _finalize(report, markdown, html, exit_on_error=False)
+    _finalize(report, markdown, html)
 
 
 def _resolve_models(
@@ -224,8 +224,6 @@ def _finalize(
     report: RunReport,
     markdown: Path | None,
     html: Path | None,
-    *,
-    exit_on_error: bool = True,
 ) -> None:
     print_report(report, console)
     if markdown:
@@ -237,7 +235,7 @@ def _finalize(
     failed_checks = any(
         assertion.passed is False for result in report.results for assertion in result.assertions
     )
-    if exit_on_error and any(result.error for result in report.results):
+    if any(result.error for result in report.results):
         raise typer.Exit(code=1)
     if report.cases and failed_checks:
         raise typer.Exit(code=1)
