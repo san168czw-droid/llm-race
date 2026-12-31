@@ -1,0 +1,38 @@
+name: coding-suite
+system: You are a precise coding assistant. Prefer short, correct answers.
+max_tokens: 400
+temperature: 0.1
+models:
+  - openai/gpt-4o-mini
+  - xai/grok-3-mini
+  - deepseek/deepseek-chat
+cases:
+  - id: reverse-string
+    prompt: |
+      Write a Python function named reverse_string that takes a string and
+      returns the reversed string. Return only the code.
+    assertions:
+      - type: contains
+        value: "def reverse_string"
+      - type: regex
+        value: "return\\s+.+"
+      - type: not_contains
+        value: "TODO"
+      - type: max_latency_ms
+        value: 20000
+      - type: max_cost_usd
+        value: 0.05
+
+  - id: fizzbuzz
+    prompt: |
+      Write a Python function named fizzbuzz(n) that returns a list of strings
+      for 1..n using the usual FizzBuzz rules. Return only the code.
+    assertions:
+      - type: contains
+        value: "def fizzbuzz"
+      - type: contains
+        value: "Fizz"
+      - type: contains
+        value: "Buzz"
+      - type: max_latency_ms
+        value: 20000

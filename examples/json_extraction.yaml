@@ -1,0 +1,35 @@
+name: json-extraction
+system: Reply with JSON only. Do not wrap the object in markdown.
+max_tokens: 300
+temperature: 0
+models:
+  - openai/gpt-4o-mini
+  - anthropic/claude-3-5-haiku
+  - google/gemini-2.0-flash
+cases:
+  - id: extract-invoice
+    prompt: |
+      Extract a JSON object from this note:
+      "Invoice 1842 for Ada Lovelace, total $128.40, paid."
+      The object must include the keys invoice_id, customer, total, and paid.
+    assertions:
+      - type: valid_json
+      - type: json_keys
+        value: [invoice_id, customer, total, paid]
+      - type: max_latency_ms
+        value: 15000
+      - type: max_cost_usd
+        value: 0.05
+
+  - id: extract-event
+    prompt: |
+      Return JSON with keys title, city, and year for:
+      "PyCon US 2026 will be held in Long Beach."
+    assertions:
+      - type: valid_json
+      - type: json_keys
+        value: [title, city, year]
+      - type: regex
+        value: "2026"
+      - type: max_latency_ms
+        value: 15000
